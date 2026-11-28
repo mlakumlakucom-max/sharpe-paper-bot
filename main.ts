@@ -3,16 +3,21 @@
 // Strategy in one paragraph:
 //   Buy a coin only when its recent tape shows real, broad buying — many buys from many
 //   different wallets, net SOL flowing in, price rising but not vertical and sitting near
-//   its recent high. Start small (0.08 SOL), add once into strength (up to 0.20 SOL total),
-//   and exit on a hard stop (-8%), a take-profit (+25%), a trailing stop once the trade
-//   is up 10%, a fade in buying, or a time limit. When no momentum setup is open and a
-//   position slot is idle, take one tiny 0.03 SOL probe on the most liquid recent curve so
-//   the run still covers 20+ distinct coins (the guardrail), and exit it fast (+8% / -8%).
+//   its recent high. Start small (0.05 SOL) and never add: v2 showed pyramids into
+//   strength only added losses on this market. Exit fast on a hard stop (-5%),
+//   a take-profit (+12%), a trailing stop once the trade is up 8%, a fade in buying,
+//   or a short time limit. When no momentum setup is open and a position slot is
+//   idle, take one tiny 0.03 SOL probe on the most liquid recent curve so the run
+//   still covers 20+ distinct coins (the guardrail), and exit it fast (+10% / -6%).
+//   Probes are throttled (300 batches apart, only until 30 coins traded) after v1
+//   showed ungated probes become most of the run's trades and most of its fee bleed.
 //
 // Why this shape wins Sharpe, not just PnL:
 //   * Small, equal stakes keep any single coin from dominating the return stream.
 //   * Tight exits cut the left tail (drawdown) that destroys a Sharpe ratio.
-//   * Many small round trips across many coins smooth the hourly return series.
+//   * Selectivity over activity: on the dev window every pilot and both earlier
+//     versions lose money (most curves only go down), and the equal-weight
+//     baseline's best Sharpe came from barely trading at all (5 fills).
 //   * No clock, no randomness, no network: two runs produce byte-identical action logs.
 //
 // Wire protocol: agent-fun/replay/v2. The bot speaks it through the vendored shim
