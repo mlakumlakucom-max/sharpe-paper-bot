@@ -55,14 +55,14 @@ import { LAMPORTS_PER_SOL } from './vendor/makefun-bot.ts';
 export const PARAMS = {
   windowTrades: 30, // trades in the entry window
   tapeTrades: 60, // trades kept per curve
-  minTrades: 20, // curve must have this many trades before it can be bought
-  minBuys: 12, // buy trades inside the window
-  minBuyers: 8, // distinct buying wallets inside the window
-  minNetSol: 1.5, // net buy SOL inside the window
+  minTrades: 15, // curve must have this many trades before it can be bought
+  minBuys: 8, // buy trades inside the window
+  minBuyers: 5, // distinct buying wallets inside the window
+  minNetSol: 0.5, // net buy SOL inside the window
   minPriceUp: 0.03, // price rise over the window, lower bound
-  maxPriceUp: 0.2, // price rise over the window, upper bound
-  nearHigh: 0.98, // price now must be >= this share of the window high
-  maxTopShare: 0.5, // largest single buyer, share of window buy SOL
+  maxPriceUp: 0.5, // price rise over the window, upper bound
+  nearHigh: 0.95, // price now must be >= this share of the window high
+  maxTopShare: 0.6, // largest single buyer, share of window buy SOL
   firstSol: 0.05, // first buy of a momentum position (no pyramid in v3)
   addSol: 0, // pyramid disabled in v3: adds lost money in v2
   maxPerCoinSol: 0.05, // most SOL ever put into one coin
@@ -74,12 +74,12 @@ export const PARAMS = {
   probeMinBuyers: 3, // probe needs at least this many distinct buyers
   probeGapBatches: 300, // at least this many batches between probes
   probeTargetMints: 30, // stop probing once this many distinct coins traded
-  stopLoss: 0.95, // sell when value <= cost * stopLoss
-  takeProfit: 1.12, // sell when value >= cost * takeProfit
-  trailArm: 1.08, // trailing stop arms once value >= cost * trailArm
-  trail: 0.92, // sell when value <= peak * trail
-  fadeNetSol: -0.2, // sell when window net SOL <= this
-  maxHoldSlots: 600, // sell when held longer than this
+  stopLoss: 0.93, // sell when value <= cost * stopLoss (tight stop, wide target)
+  takeProfit: 1.3, // sell when value >= cost * takeProfit
+  trailArm: 1.15, // trailing stop arms once value >= cost * trailArm
+  trail: 0.85, // sell when value <= peak * trail (let runners run)
+  fadeNetSol: -0.3, // sell when window net SOL <= this
+  maxHoldSlots: 2000, // sell when held longer than this
   probeTake: 1.1, // probe exit up
   probeStop: 0.94, // probe exit down
   probeHoldSlots: 800, // probe exit by time

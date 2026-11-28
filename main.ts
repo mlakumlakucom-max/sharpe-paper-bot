@@ -4,9 +4,10 @@
 //   Buy a coin only when its recent tape shows real, broad buying — many buys from many
 //   different wallets, net SOL flowing in, price rising but not vertical and sitting near
 //   its recent high. Start small (0.05 SOL) and never add: v2 showed pyramids into
-//   strength only added losses on this market. Exit fast on a hard stop (-5%),
-//   a take-profit (+12%), a trailing stop once the trade is up 8%, a fade in buying,
-//   or a short time limit. When no momentum setup is open and a position slot is
+//   strength only added losses on this market. Exits are asymmetric on purpose:
+//   a tight stop (-7%) against a wide target (+30%), because a round trip costs
+//   ~3% in curve + tx fees, so the win rate only has to clear ~27% to break even.
+//   A trailing stop (arms at +15%, exits at -15% from peak) lets runners run. When no momentum setup is open and a position slot is
 //   idle, take one tiny 0.03 SOL probe on the most liquid recent curve so the run
 //   still covers 20+ distinct coins (the guardrail), and exit it fast (+10% / -6%).
 //   Probes are throttled (300 batches apart, only until 30 coins traded) after v1
