@@ -4,8 +4,8 @@
 //   Buy a coin only when its recent tape shows real, broad buying — many buys from many
 //   different wallets, net SOL flowing in, price rising but not vertical and sitting near
 //   its recent high. Start small (0.08 SOL), add once into strength (up to 0.20 SOL total),
-//   and exit on a hard stop (-10%), a take-profit (+30%), a trailing stop once the trade
-//   is up 12%, a fade in buying, or a time limit. When no momentum setup is open and a
+//   and exit on a hard stop (-8%), a take-profit (+25%), a trailing stop once the trade
+//   is up 10%, a fade in buying, or a time limit. When no momentum setup is open and a
 //   position slot is idle, take one tiny 0.03 SOL probe on the most liquid recent curve so
 //   the run still covers 20+ distinct coins (the guardrail), and exit it fast (+8% / -8%).
 //

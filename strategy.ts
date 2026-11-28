@@ -23,21 +23,22 @@
 // ── Entries ─────────────────────────────────────────────────────────────────
 // Momentum entry (stake FIRST_SOL, pyramid once to MAX_PER_COIN):
 //   window trades >= MIN_TRADES, buys >= MIN_BUYS, buyers >= MIN_BUYERS,
-//   netSol >= MIN_NET_SOL, 2% <= priceUp <= 60%, price >= 95% of window high,
+//   netSol >= MIN_NET_SOL, 3% <= priceUp <= 50%, price >= 95% of window high,
 //   top buyer <= 60% of buy SOL, curve not complete, not in cooldown, and
 //   fewer than MAX_OPEN positions committed.
 // Probe entry (stake PROBE_SOL, only when a slot is idle and no momentum
 // candidate fired this batch): the most liquid recent curve (real SOL >= 1)
-// with a non-negative net flow, so the run still reaches 20+ distinct coins.
-// A probe exits fast (+8% / -8% / short hold) and never pyramids.
+// with a real inflow signal, at most one probe per 200 batches, and only
+// until 40 distinct coins have been traded. Exits fast (+10% / -6% / short
+// hold) and never pyramids. (v1 note: ungated probes were v1's main fee bleed.)
 //
 // ── Exits (checked every batch for every held position) ─────────────────────
-//   * stop loss:   value <= 90% of cost            -> sell all
-//   * take profit: value >= 130% of cost           -> sell all
-//   * trailing:    once value peaked >= 112% of cost, value <= 88% of peak
-//   * fade:        window netSol <= -0.5 SOL       -> sell all
+//   * stop loss:   value <= 92% of cost            -> sell all
+//   * take profit: value >= 125% of cost           -> sell all
+//   * trailing:    once value peaked >= 110% of cost, value <= 90% of peak
+//   * fade:        window netSol <= -0.3 SOL       -> sell all
 //   * time limit:  held longer than MAX_HOLD slots -> sell all
-//   * probe exit:  probe value >= 108% or <= 92% of cost, or held > PROBE_HOLD
+//   * probe exit:  probe value >= 110% or <= 94% of cost, or held > PROBE_HOLD
 // A completed curve is closed by the harness itself; we never order on it.
 //
 // ── Sizing and caps ─────────────────────────────────────────────────────────
@@ -52,31 +53,36 @@ import { LAMPORTS_PER_SOL } from './vendor/makefun-bot.ts';
 
 // ── Tunables (SOL units unless noted; slots are chain slots) ────────────────
 export const PARAMS = {
-  windowTrades: 20, // trades in the entry window
-  tapeTrades: 40, // trades kept per curve
-  minTrades: 10, // curve must have this many trades before it can be bought
-  minBuys: 10, // buy trades inside the window
+  windowTrades: 30, // trades in the entry window
+  tapeTrades: 60, // trades kept per curve
+  minTrades: 15, // curve must have this many trades before it can be bought
+  minBuys: 8, // buy trades inside the window
   minBuyers: 5, // distinct buying wallets inside the window
-  minNetSol: 0.3, // net buy SOL inside the window
-  minPriceUp: 0.02, // price rise over the window, lower bound
-  maxPriceUp: 0.6, // price rise over the window, upper bound
+  minNetSol: 0.5, // net buy SOL inside the window
+  minPriceUp: 0.03, // price rise over the window, lower bound
+  maxPriceUp: 0.5, // price rise over the window, upper bound
   nearHigh: 0.95, // price now must be >= this share of the window high
   maxTopShare: 0.6, // largest single buyer, share of window buy SOL
   firstSol: 0.08, // first buy of a momentum position
   addSol: 0.06, // pyramid add-on
   maxPerCoinSol: 0.2, // most SOL ever put into one coin
   addPriceUp: 0.1, // pyramid only once price is this far above the last buy
-  probeSol: 0.03, // probe stake (breadth guardrail)
+  probeSol: 0.05, // probe stake (breadth guardrail)
   minProbeRealSol: 1, // probe needs at least this much real SOL in the curve
-  stopLoss: 0.9, // sell when value <= cost * stopLoss
-  takeProfit: 1.3, // sell when value >= cost * takeProfit
-  trailArm: 1.12, // trailing stop arms once value >= cost * trailArm
-  trail: 0.88, // sell when value <= peak * trail
-  fadeNetSol: -0.5, // sell when window net SOL <= this
-  maxHoldSlots: 3000, // sell when held longer than this
-  probeTake: 1.08, // probe exit up
-  probeStop: 0.92, // probe exit down
-  probeHoldSlots: 1000, // probe exit by time
+  probeMinNetSol: 0.15, // probe needs at least this net inflow over the window
+  probeMinBuys: 6, // probe needs at least this many buys over the window
+  probeMinBuyers: 3, // probe needs at least this many distinct buyers
+  probeGapBatches: 200, // at least this many batches between probes
+  probeTargetMints: 40, // stop probing once this many distinct coins traded
+  stopLoss: 0.92, // sell when value <= cost * stopLoss
+  takeProfit: 1.25, // sell when value >= cost * takeProfit
+  trailArm: 1.1, // trailing stop arms once value >= cost * trailArm
+  trail: 0.9, // sell when value <= peak * trail
+  fadeNetSol: -0.3, // sell when window net SOL <= this
+  maxHoldSlots: 2000, // sell when held longer than this
+  probeTake: 1.1, // probe exit up
+  probeStop: 0.94, // probe exit down
+  probeHoldSlots: 800, // probe exit by time
   cooldownSlots: 500, // wait this long after an exit before re-entering a coin
   maxEntriesPerCoin: 2, // most separate entries per coin over the run
   buySlippageBps: 1000,
@@ -111,6 +117,8 @@ interface PositionBook {
 const tapes = new Map<Pubkey, CurveTape>();
 const book = new Map<Pubkey, PositionBook>();
 const tradedMints = new Set<Pubkey>();
+let lastProbeBatch = -1_000_000; // seq of the last probe buy
+let batchesSeen = 0;
 
 function tapeFor(mint: Pubkey): CurveTape {
   let t = tapes.get(mint);
@@ -203,6 +211,7 @@ function momentumSignal(state: BotState, mint: Pubkey): boolean {
  */
 export function decideOrders(state: BotState, batch: Batch): OrderInput[] {
   ingest(state, batch);
+  batchesSeen += 1;
   const orders: OrderInput[] = [];
   const tx = state.txFeeLamports();
   let free = state.freeCashLamports();
@@ -318,10 +327,20 @@ export function decideOrders(state: BotState, batch: Batch): OrderInput[] {
     });
   }
 
-  // ── 4. Probe: one tiny buy when idle, for breadth (20+ coins) ────────────
+  // ── 4. Probe: one small buy when idle, for breadth (20+ coins) ──────────
+  // Deliberately rare and gated: v1 probed on almost every idle batch and the
+  // probes were most of the run's trades — and most of its fee bleed. A probe
+  // now needs a real (if weaker) inflow signal, a 200-batch gap since the last
+  // probe, and stops entirely once 40 distinct coins have been traded.
   // Only curves that traded in this batch are considered, so the scan stays
   // cheap no matter how many curves the run has seen.
-  if (!momentumFired && slots > 0 && orders.length < maxOrders) {
+  if (
+    !momentumFired &&
+    slots > 0 &&
+    orders.length < maxOrders &&
+    tradedMints.size < PARAMS.probeTargetMints &&
+    batch.seq - lastProbeBatch >= PARAMS.probeGapBatches
+  ) {
     let bestMint: Pubkey | null = null;
     let bestNet = 0;
     for (const mint of seenThisBatch) {
@@ -335,7 +354,8 @@ export function decideOrders(state: BotState, batch: Batch): OrderInput[] {
       if (toSol(curve.real_quote_reserves) < PARAMS.minProbeRealSol) continue;
       if (t.trades.length < PARAMS.minTrades) continue;
       const s = windowStats(t, PARAMS.windowTrades);
-      if (s.netSol < 0) continue;
+      if (s.netSol < PARAMS.probeMinNetSol) continue;
+      if (s.buys < PARAMS.probeMinBuys || s.buyers < PARAMS.probeMinBuyers) continue;
       if (s.netSol > bestNet) {
         bestNet = s.netSol;
         bestMint = mint;
@@ -348,6 +368,7 @@ export function decideOrders(state: BotState, batch: Batch): OrderInput[] {
       if (spend >= BigInt(Math.floor(0.01 * SOL)) && free >= spend + tx) {
         if (push({ side: 'buy', mint: bestMint, quote_lamports: spend, max_slippage_bps: PARAMS.buySlippageBps })) {
           free -= spend + tx;
+          lastProbeBatch = batch.seq;
           const t = tapeFor(bestMint);
           t.entries += 1;
           tradedMints.add(bestMint);
