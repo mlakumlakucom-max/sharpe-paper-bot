@@ -3,15 +3,16 @@
 // Strategy in one paragraph:
 //   Buy a coin only when its recent tape shows real, broad buying — many buys from many
 //   different wallets, net SOL flowing in, price rising but not vertical and sitting near
-//   its recent high. Start small (0.05 SOL) and never add: v2 showed pyramids into
-//   strength only added losses on this market. Exits are asymmetric on purpose:
-//   a tight stop (-7%) against a wide target (+30%), because a round trip costs
-//   ~3% in curve + tx fees, so the win rate only has to clear ~27% to break even.
-//   A trailing stop (arms at +15%, exits at -15% from peak) lets runners run. When no momentum setup is open and a position slot is
-//   idle, take one tiny 0.03 SOL probe on the most liquid recent curve so the run
-//   still covers 20+ distinct coins (the guardrail), and exit it fast (+10% / -6%).
-//   Probes are throttled (300 batches apart, only until 30 coins traded) after v1
-//   showed ungated probes become most of the run's trades and most of its fee bleed.
+//   its recent high. Entry is deliberately strict (net flow >= 1.5 SOL, >= 12 buys from
+//   >= 8 wallets over 30 trades, rise capped at 20%, within 2% of the window high).
+//   Start small (0.05 SOL) and never add: v2 showed pyramids into strength only added
+//   losses on this market. Exit fast on a hard stop (-5%), a take-profit (+12%),
+//   a trailing stop once the trade is up 8%, a fade in buying, or a short time limit.
+//   When no momentum setup is open and a position slot is idle, take one tiny 0.03 SOL
+//   probe on the most liquid recent curve so the run still covers 20+ distinct coins
+//   (the guardrail), and exit it fast (+10% / -6%). Probes are throttled (300 batches
+//   apart, only until 30 coins traded) after v1 showed ungated probes become most of
+//   the run's trades and most of its fee bleed.
 //
 // Why this shape wins Sharpe, not just PnL:
 //   * Small, equal stakes keep any single coin from dominating the return stream.
@@ -19,6 +20,9 @@
 //   * Selectivity over activity: on the dev window every pilot and both earlier
 //     versions lose money (most curves only go down), and the equal-weight
 //     baseline's best Sharpe came from barely trading at all (5 fills).
+//   * Robustness over a single good-looking score: the stress test (20 rebuilt
+//     copies of the dev window) puts this version's median at -0.51 SOL with a
+//     dev rank of 5/20, against -1.69 SOL and rank 12/20 for the looser v2.
 //   * No clock, no randomness, no network: two runs produce byte-identical action logs.
 //
 // Wire protocol: agent-fun/replay/v2. The bot speaks it through the vendored shim

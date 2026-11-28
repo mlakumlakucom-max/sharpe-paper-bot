@@ -58,7 +58,16 @@ depends on this window's particular coins.
 node cli/makefun.mjs grade-local --kit <kit> --bot . --driver process --stress 20 --stress-jobs 2
 ```
 
-_To be filled in once the stress run finishes._
+| Version | Dev PnL (SOL) | Stress median (SOL) | Stress p10 / p90 (SOL) | Copies losing money | Dev rank among copies |
+|---|---|---|---|---|---|
+| v2 | −1.64 | −1.69 | −2.11 / −1.11 | 20 / 20 | 12 / 20 |
+| v3 (final) | −0.55 | −0.51 | −0.70 / −0.39 | 20 / 20 | 5 / 20 |
+
+Both versions lose money on every rebuilt copy — no version is profitable on
+this market — but v3's losses are a third of v2's and far more consistent, and
+its dev score ranks 5th of 20 copies instead of 12th: v2's better dev Sharpe
+(−0.67 vs −0.87) leans on this window's particular coins, while v3's score is
+the steadier one. That is why v3 is the submitted version.
 
 ## How to read this
 
